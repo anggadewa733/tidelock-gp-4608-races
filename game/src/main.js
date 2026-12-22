@@ -94,8 +94,8 @@ function menuKeys(pressed, click) {
   if (pressed.has('q')) { menu.kart = (menu.kart + KARTS.length - 1) % KARTS.length; changed = true; }
   if (pressed.has('e')) { menu.kart = (menu.kart + 1) % KARTS.length; changed = true; }
   if (changed) rebuildPreview();
-  const startClicked = click && click.x > VIEW.w / 2 - 170 && click.x < VIEW.w / 2 + 170 &&
-    click.y > 396 && click.y < 472;
+  const startClicked = click && click.x > 1046 && click.x < 1208 &&
+    click.y > 650 && click.y < 698;
   if (pressed.has('enter') || startClicked) startRace();
 }
 
@@ -156,8 +156,27 @@ function simulateUntil(raceSim, condition, maxSteps = 30000) {
 
 function stageShot(name) {
   if (name === 'cover') {
-    menu.circuit = 2; menu.tide = 1; menu.kart = 0;
-    rebuildPreview();
+    // Cover = the island with the pack already racing the flooded
+    // shortcut, not karts parked on a grid behind a menu panel.
+    // Real simulation, autopilot at the wheel, first seed where the
+    // player is mid-channel with rivals around.
+    menu.circuit = 15; menu.tide = 1; menu.kart = 0;
+    for (let seed = 3; seed < 40; seed++) {
+      race = newRace({ circuit: 15, startTide: 1, playerKart: 0, seed });
+      const ok = simulateUntil(race, (r, me) => {
+        const s = surfaceAt(r.track, me.x, me.y, me.hint);
+        if (!(s.kind === 'channel' && s.chanT > 0.3 && s.chanT < 0.7 && r.tide.open)) {
+          return false;
+        }
+        const near = r.karts.filter((k) => k !== me &&
+          Math.hypot(k.x - me.x, k.y - me.y) < 620).length;
+        return near >= 3;
+      });
+      if (ok) break;
+    }
+    const me = player(race);
+    me.spray = 1;
+    if (!me.item) me.item = 'boost';
     screen = 'menu';
     return;
   }

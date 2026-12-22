@@ -43,18 +43,144 @@ function strokePath(ctx, pts, width, color, close = true, dash = null) {
   ctx.restore();
 }
 
-function drawSea(ctx, t) {
+function drawSea(ctx, t, harbour = false) {
   const g = ctx.createLinearGradient(0, 0, 0, VIEW.h);
   g.addColorStop(0, '#0b5e7a');
   g.addColorStop(1, '#083f5c');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  // Deterministic wavelets so open water never reads as empty fill.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(127,231,247,0.20)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    const x = ((i * 173) % 1240) + 20 + Math.sin(t * 0.7 + i) * 6;
+    const y = ((i * 97) % 680) + 20;
+    ctx.beginPath();
+    ctx.arc(x, y, 14 + (i % 4) * 5, Math.PI * 1.12, Math.PI * 1.72);
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (!harbour) return;
+  // Harbour dressing at the edges: sailboats and buoys, so the
+  // water around the island is a place, not blank margin.
+  for (const [bx, by, flip, sail] of [
+    [118, 318, 1, '#ffffff'], [1162, 286, -1, '#ffd23f'],
+    [150, 540, 1, '#ff8fa3'], [1136, 528, -1, '#ffffff'],
+  ]) {
+    ctx.save();
+    ctx.translate(bx, by + Math.sin(t * 1.3 + bx) * 4);
+    ctx.scale(flip, 1);
+    ctx.fillStyle = '#7a4a21';
+    ctx.beginPath();
+    ctx.moveTo(-34, 16); ctx.lineTo(38, 16); ctx.lineTo(24, 34); ctx.lineTo(-22, 34);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#4a2c12';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(0, -52); ctx.stroke();
+    ctx.fillStyle = sail;
+    ctx.beginPath();
+    ctx.moveTo(3, -50); ctx.lineTo(3, 10); ctx.lineTo(34, 10);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(-3, -42); ctx.lineTo(-3, 10); ctx.lineTo(-26, 10);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  for (const [bx, by] of [[250, 228], [1030, 214], [238, 606], [1052, 600]]) {
+    ctx.save();
+    ctx.translate(bx, by + Math.sin(t * 1.7 + bx) * 3);
+    ctx.fillStyle = '#e4572e';
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-11, -3, 22, 6);
+    ctx.restore();
+  }
 }
 
-function drawWorld(ctx, race, cam, t) {
+function drawWorld(ctx, race, cam, t, opts = {}) {
   const track = race.track;
+  const scale = opts.scale || 1;
   ctx.save();
-  ctx.translate(VIEW.w / 2 - cam.x, VIEW.h / 2 - cam.y);
+  ctx.translate(VIEW.w / 2, opts.cy ?? VIEW.h / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-cam.x, -cam.y);
+  // Island landmass inside the ring, so the circuit is one place,
+  // not a ribbon floating on open water.
+  path(ctx, track.samples);
+  ctx.fillStyle = '#2f8f57';
+  ctx.fill();
+  path(ctx, track.samples);
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i < 26; i++) {
+    ctx.beginPath();
+    ctx.ellipse(500 + ((i * 331) % 1700), 350 + ((i * 197) % 1200),
+      150, 62, i * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // Island heart: a lagoon pond, a lighthouse and a grandstand
+  // crowd — the handcrafted centre every circuit shares (the ring
+  // centre is always at least ~370 units from the tarmac).
+  ctx.save();
+  ctx.fillStyle = '#eed9a3';
+  ctx.beginPath(); ctx.ellipse(1210, 1010, 238, 128, -0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1e90ff';
+  ctx.beginPath(); ctx.ellipse(1210, 1010, 214, 108, -0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 6;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.arc(1080 + i * 66, 990 + (i % 2) * 44, 24, Math.PI * 1.1, Math.PI * 1.7);
+    ctx.stroke();
+  }
+  // Lighthouse on the pond's north shore.
+  ctx.translate(1438, 872);
+  ctx.fillStyle = 'rgba(255,210,63,0.20)';
+  ctx.beginPath();
+  ctx.moveTo(0, -118); ctx.lineTo(210, -168); ctx.lineTo(210, -66);
+  ctx.closePath(); ctx.fill();
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i % 2 ? '#f4f6f8' : '#e4572e';
+    const wTop = 26 - i * 3, wBot = 29 - i * 3, y = -i * 30;
+    ctx.beginPath();
+    ctx.moveTo(-wBot, y); ctx.lineTo(wBot, y);
+    ctx.lineTo(wTop, y - 30); ctx.lineTo(-wTop, y - 30);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#22304a';
+  ctx.fillRect(-20, -142, 40, 24);
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath(); ctx.arc(0, -130, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#22304a';
+  ctx.beginPath();
+  ctx.moveTo(-26, -142); ctx.lineTo(0, -168); ctx.lineTo(26, -142);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // Grandstand: striped roof and a dotted crowd south of the pond.
+  ctx.save();
+  ctx.translate(1120, 1206);
+  ctx.rotate(-0.06);
+  ctx.fillStyle = '#4361ee';
+  ctx.beginPath(); ctx.roundRect(-190, -58, 380, 34, 10); ctx.fill();
+  ctx.fillStyle = '#f4f6f8';
+  for (let i = 0; i < 6; i++) ctx.fillRect(-190 + i * 64, -58, 32, 34);
+  ctx.fillStyle = 'rgba(8,32,48,0.85)';
+  ctx.beginPath(); ctx.roundRect(-182, -22, 364, 58, 8); ctx.fill();
+  const crowd = ['#ffd23f', '#ef476f', '#06d6a0', '#f4f6f8', '#ff8fa3', '#7fe7f7'];
+  for (let r = 0; r < 3; r++) {
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = crowd[(i + r * 2) % crowd.length];
+      ctx.beginPath();
+      ctx.arc(-168 + i * 13.4, -8 + r * 17, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
   // Lagoon shallows around the island, then sand, then grass verge.
   strokePath(ctx, track.samples, ROAD_HALF * 2 + 210, '#1490b3');
   strokePath(ctx, track.samples, ROAD_HALF * 2 + 130, '#eed9a3');
@@ -116,6 +242,27 @@ function drawWorld(ctx, race, cam, t) {
     }
   }
   ctx.restore();
+  if (opts.menuScene && race.tide.open) {
+    // Cover legibility: the flooded shortcut glows and is named,
+    // so the hook reads at contact-sheet size.
+    strokePath(ctx, ch, CHANNEL_HALF * 2 + 18, 'rgba(127,231,247,0.35)', false);
+    strokePath(ctx, ch, 10, 'rgba(255,255,255,0.9)', false, [36, 30]);
+    const mid = ch[Math.floor(ch.length / 2)];
+    const nxt = ch[Math.floor(ch.length / 2) + 2];
+    let ang = Math.atan2(nxt.y - mid.y, nxt.x - mid.x);
+    if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+    ctx.save();
+    ctx.translate(mid.x, mid.y);
+    ctx.rotate(ang);
+    ctx.font = '900 46px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = 'rgba(4,48,72,0.92)';
+    ctx.strokeText('🌊 FLOODED SHORTCUT', 0, -CHANNEL_HALF - 34);
+    ctx.fillStyle = '#bffcff';
+    ctx.fillText('🌊 FLOODED SHORTCUT', 0, -CHANNEL_HALF - 34);
+    ctx.restore();
+  }
   // Tide gate posts at the channel mouth, with a banner rope.
   for (const end of [ch[0], ch[ch.length - 1]]) {
     ctx.fillStyle = '#7a4a21';
@@ -126,7 +273,8 @@ function drawWorld(ctx, race, cam, t) {
   // Decor: palms and rocks, kept off the racing surface by the
   // surface test the generator already guarantees visually.
   for (const d of track.decor) {
-    if (Math.abs(d.x - cam.x) > VIEW.w / 2 + 80 || Math.abs(d.y - cam.y) > VIEW.h / 2 + 80) continue;
+    if (scale >= 0.9 &&
+      (Math.abs(d.x - cam.x) > VIEW.w / 2 + 80 || Math.abs(d.y - cam.y) > VIEW.h / 2 + 80)) continue;
     if (d.kind === 0) {
       ctx.save();
       ctx.translate(d.x, d.y);
@@ -199,7 +347,7 @@ function drawWorld(ctx, race, cam, t) {
   }
   // Karts, slowest first so the leader draws on top.
   const sorted = [...race.karts].sort((a, b) => b.place - a.place);
-  for (const kart of sorted) drawKart(ctx, kart, t);
+  for (const kart of sorted) drawKart(ctx, kart, t, opts);
   // Particles (spray, sparks, splash).
   for (const p of particles) {
     ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
@@ -212,13 +360,17 @@ function drawWorld(ctx, race, cam, t) {
   ctx.restore();
 }
 
-function drawKart(ctx, kart, t) {
+function drawKart(ctx, kart, t, opts = {}) {
+  const boost = opts.kartBoost || 1;
   ctx.save();
+  ctx.translate(kart.x, kart.y);
+  ctx.scale(boost, boost);
+  ctx.translate(-kart.x, -kart.y);
   ctx.translate(kart.x, kart.y);
   // Wake and spray on the flooded channel.
   if (kart.spray > 0.05) {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (opts.menuScene ? 3 : 7); i++) {
       const back = 26 + i * 13 + Math.sin(t * 22 + i * 2.1) * 6;
       ctx.beginPath();
       ctx.arc(-Math.cos(kart.angle) * back + (Math.random() - 0.5) * 22,
@@ -289,20 +441,25 @@ function drawKart(ctx, kart, t) {
     ctx.fillStyle = 'rgba(168,218,220,0.20)';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(kart.x, kart.y, 47 + Math.sin(t * 5) * 3, 0, Math.PI * 2);
+    ctx.arc(kart.x, kart.y, (47 + Math.sin(t * 5) * 3) * boost, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
     ctx.restore();
   }
-  // Name tag: YOU in gold, rivals small but named.
+  // Name tag: YOU in gold, rivals small but named. In the full-island
+  // menu scene only YOU is tagged; rival tags would be unreadable dust.
+  if (opts.menuScene && !kart.isPlayer) return;
   ctx.save();
-  ctx.font = kart.isPlayer ? '900 21px system-ui, sans-serif' : '700 15px system-ui, sans-serif';
+  const tag = opts.menuScene ? 44 : (kart.isPlayer ? 21 : 15);
+  ctx.font = kart.isPlayer
+    ? `900 ${tag}px system-ui, sans-serif`
+    : `700 ${tag}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   const label = kart.isPlayer ? '▼ YOU' : kart.spec.name;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = opts.menuScene ? 9 : 4;
   ctx.strokeStyle = 'rgba(0,0,0,0.65)';
-  ctx.strokeText(label, kart.x, kart.y - 42);
+  ctx.strokeText(label, kart.x, kart.y - 42 * boost);
   ctx.fillStyle = kart.isPlayer ? '#ffd23f' : '#ffffff';
-  ctx.fillText(label, kart.x, kart.y - 42);
+  ctx.fillText(label, kart.x, kart.y - 42 * boost);
   ctx.restore();
 }
 
@@ -432,62 +589,57 @@ function drawHud(ctx, race, banner) {
 }
 
 function drawMenu(ctx, race, menu) {
-  // The grid is live behind the title: karts on the line, the lagoon,
-  // and the channel in whatever state lap 1 starts with.
+  // Cover hierarchy (FLOODLOCK lesson): the island is the picture,
+  // the pack in the flooded channel is the foreground, and the
+  // selector is a strip along the bottom edge — never the focal
+  // panel. Title, hook and the 4,608 formula stay readable on top.
   ctx.save();
-  const grad = ctx.createLinearGradient(0, 0, 0, 430);
-  grad.addColorStop(0, 'rgba(4,28,44,0.92)');
+  const grad = ctx.createLinearGradient(0, 0, 0, 205);
+  grad.addColorStop(0, 'rgba(4,28,44,0.88)');
   grad.addColorStop(1, 'rgba(4,28,44,0)');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, VIEW.w, 430);
+  ctx.fillRect(0, 0, VIEW.w, 205);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd23f';
-  ctx.font = '900 104px system-ui, sans-serif';
-  ctx.lineWidth = 14;
+  ctx.font = '900 82px system-ui, sans-serif';
+  ctx.lineWidth = 13;
   ctx.strokeStyle = 'rgba(4,30,48,0.95)';
-  ctx.strokeText('TIDELOCK GP', VIEW.w / 2, 122);
-  ctx.fillText('TIDELOCK GP', VIEW.w / 2, 122);
+  ctx.strokeText('TIDELOCK GP', VIEW.w / 2, 88);
+  ctx.fillText('TIDELOCK GP', VIEW.w / 2, 88);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 34px system-ui, sans-serif';
+  ctx.font = '800 30px system-ui, sans-serif';
   ctx.lineWidth = 7;
   ctx.strokeText('The sea opens a shortcut every lap — then drowns it behind you.',
-    VIEW.w / 2, 176);
+    VIEW.w / 2, 130);
   ctx.fillText('The sea opens a shortcut every lap — then drowns it behind you.',
-    VIEW.w / 2, 176);
+    VIEW.w / 2, 130);
   ctx.fillStyle = '#7fe7f7';
-  ctx.font = '900 35px system-ui, sans-serif';
+  ctx.font = '900 32px system-ui, sans-serif';
   const formula = `${TOTAL_RACES.toLocaleString('en-US')} RACES = 24 CIRCUITS × 4 TIDE STATES × 8 KARTS × 6 ITEMS`;
-  ctx.strokeText(formula, VIEW.w / 2, 236);
-  ctx.fillText(formula, VIEW.w / 2, 236);
-  // Selection strip: circuit, starting tide, your kart.
-  panel(ctx, VIEW.w / 2 - 470, 256, 940, 104);
+  ctx.strokeText(formula, VIEW.w / 2, 172);
+  ctx.fillText(formula, VIEW.w / 2, 172);
+  // Selector demoted to a bottom strip; START is a small edge button.
+  panel(ctx, 56, 636, 1168, 76, 'rgba(6,36,54,0.88)');
+  ctx.font = '900 25px system-ui, sans-serif';
   ctx.fillStyle = '#fff';
-  ctx.font = '900 30px system-ui, sans-serif';
-  ctx.fillText(`◀  ${race.track.name}  ▶`, VIEW.w / 2 - 300, 302);
+  ctx.fillText(`◀  ${race.track.name}  ▶`, 292, 670);
   ctx.fillStyle = race.tide.color === '#e8d9a0' ? '#e8d9a0' : '#7fe7f7';
-  ctx.fillText(`◀  ${race.tide.name}  ▶`, VIEW.w / 2 + 40, 302);
+  ctx.fillText(`◀  ${race.tide.name}  ▶`, 640, 670);
   ctx.fillStyle = player(race).spec.color;
-  ctx.fillText(`◀  KART ${player(race).spec.name}  ▶`, VIEW.w / 2 + 330, 302);
+  ctx.fillText(`◀  KART ${player(race).spec.name}  ▶`, 900, 670);
   ctx.fillStyle = '#bfe3f2';
-  ctx.font = '700 20px system-ui, sans-serif';
-  ctx.fillText('A/D circuit · W/S tide · Q/E kart · ENTER or click START', VIEW.w / 2, 340);
-  // Start button.
+  ctx.font = '700 17px system-ui, sans-serif';
+  ctx.fillText('A/D circuit · W/S tide · Q/E kart · Arrows/WASD drive · SHIFT drift · E item · 3 laps',
+    560, 700);
   ctx.fillStyle = '#06d6a0';
   ctx.strokeStyle = '#fff';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(VIEW.w / 2 - 170, 374, 340, 70, 18);
+  ctx.roundRect(1046, 650, 162, 48, 13);
   ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#04382a';
-  ctx.font = '900 40px system-ui, sans-serif';
-  ctx.fillText('START RACE', VIEW.w / 2, 421);
-  ctx.fillStyle = 'rgba(4,28,44,0.72)';
-  ctx.fillRect(0, VIEW.h - 48, VIEW.w, 48);
-  ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  ctx.font = '700 21px system-ui, sans-serif';
-  ctx.lineWidth = 3;
-  ctx.fillText('Arrows/WASD drive · SHIFT drift for boost · E use item · 3 laps · cross the finish first',
-    VIEW.w / 2, VIEW.h - 17);
+  ctx.font = '900 25px system-ui, sans-serif';
+  ctx.fillText('START ▶', 1127, 683);
   ctx.restore();
 }
 
@@ -549,10 +701,28 @@ export function draw(ctx, view, dt) {
     p.vx *= 0.94; p.vy *= 0.94;
     if (p.t > p.life) particles.splice(i, 1);
   }
-  drawSea(ctx, t);
+  drawSea(ctx, t, screen === 'menu');
   const me = player(race);
-  const cam = view.cam || { x: me.x, y: me.y };
-  drawWorld(ctx, race, cam, t);
+  if (screen === 'menu') {
+    // Full-island circuit scene centred between title and the
+    // bottom selector strip, karts boosted so the pack racing the
+    // flooded shortcut reads in the foreground.
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const s of race.track.samples) {
+      if (s.x < minX) minX = s.x;
+      if (s.x > maxX) maxX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.y > maxY) maxY = s.y;
+    }
+    const bw = maxX - minX + 210, bh = maxY - minY + 210;
+    const scale = Math.min(1230 / bw, 452 / bh);
+    drawWorld(ctx, race,
+      { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, t,
+      { scale, cy: 410, kartBoost: 1.8, menuScene: true });
+  } else {
+    const cam = view.cam || { x: me.x, y: me.y };
+    drawWorld(ctx, race, cam, t);
+  }
   if (screen === 'menu') {
     drawMenu(ctx, race, view.menu);
   } else {
